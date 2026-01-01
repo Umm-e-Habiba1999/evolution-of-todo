@@ -16,7 +16,7 @@ from ..utils.errors import TodoNotFoundError
 
 # Initialize repository and router
 repository = TaskRepository()
-router = APIRouter(prefix="/api/todos", tags=["todos])
+router = APIRouter(prefix="/api/todos", tags=["todos"])
 
 
 # ============================================================================

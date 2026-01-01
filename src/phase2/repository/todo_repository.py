@@ -2,7 +2,7 @@
 
 from typing import List, Optional
 
-from .todo import Todo
+from ..models.todo import Todo
 from ..utils.errors import TodoNotFoundError
 
 

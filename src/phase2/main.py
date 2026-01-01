@@ -1,16 +1,32 @@
 """FastAPI application for Phase II - Todo REST API."""
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api.todos import router as todos_router
-from .repository.todo_repository import TaskRepository
-from .utils.errors import (
+from phase2.api.todos import router as todos_router
+from phase2.repository.todo_repository import TaskRepository
+from phase2.utils.errors import (
     TodoError,
     TodoNotFoundError,
     ValidationError,
 )
+
+
+# ============================================================================
+# Lifespan Event Handler
+# ============================================================================
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifespan event handler for startup and shutdown events."""
+    # Startup
+    if repository is None:
+        raise RuntimeError("Failed to initialize repository")
+    yield
+    # Shutdown (if needed)
 
 
 # Initialize FastAPI application
@@ -18,6 +34,7 @@ app = FastAPI(
     title="Phase II - Todo REST API",
     description="REST API for managing todos with in-memory storage. Provides CRUD operations for todo items with validation and proper HTTP status codes.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 
@@ -78,11 +95,3 @@ async def general_exception_handler(request, exc: Exception):
         status_code=500,
         content={"detail": "Internal server error"},
     )
-
-
-# Startup event to verify initialization
-@app.on_event("startup")
-async def startup_event():
-    """Verify repository and components are initialized."""
-    if repository is None:
-        raise RuntimeError("Failed to initialize repository")
