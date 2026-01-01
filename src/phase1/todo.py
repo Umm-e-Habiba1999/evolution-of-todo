@@ -7,7 +7,7 @@ No persistence, databases, or web components.
 
 import sys
 
-from cli import (
+from .cli import (
     add_task_flow,
     delete_task_flow,
     display_goodbye,
@@ -28,8 +28,8 @@ from cli import (
     mark_incomplete_flow,
     update_task_flow,
 )
-from errors import EmptyInputError, InvalidIdFormatError
-from repository import TaskRepository
+from .errors import EmptyInputError, InvalidIdFormatError
+from .repository import TaskRepository
 
 
 def main() -> int:

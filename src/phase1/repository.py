@@ -2,7 +2,7 @@
 
 from typing import List, Optional
 
-from task import Task
+from .task import Task
 
 
 class TaskRepository:
