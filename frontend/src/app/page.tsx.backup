@@ -1,0 +1,452 @@
+// src/app/page.tsx
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+
+export default function Home() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [user, setUser] = useState(null);
+  const [tasks, setTasks] = useState([]);
+  const [newTask, setNewTask] = useState({ title: '', description: '' });
+  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+
+  // Check if user is logged in on component mount
+  useEffect(() => {
+    const token = localStorage.getItem('todo_access_token');
+    if (token) {
+      // Verify token and fetch user info
+      verifyTokenAndLoadUser(token);
+    } else {
+      setLoading(false);
+    }
+  }, []);
+
+  const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000';
+
+  const verifyTokenAndLoadUser = async (token) => {
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/auth/verify`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+        setIsLoggedIn(true);
+        loadTasks(userData.id);
+      } else {
+        localStorage.removeItem('todo_access_token');
+        localStorage.removeItem('todo_refresh_token');
+        localStorage.removeItem('todo_user');
+      }
+    } catch (error) {
+      console.error('Error verifying token:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadTasks = async (userId) => {
+    try {
+      const token = localStorage.getItem('todo_access_token');
+      const response = await fetch(`${BACKEND_URL}/api/tasks`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        const tasksData = await response.json();
+        setTasks(tasksData);
+      }
+    } catch (error) {
+      console.error('Error loading tasks:', error);
+    }
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const usernameOrEmail = formData.get('usernameOrEmail');
+    const password = formData.get('password');
+
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username_or_email: usernameOrEmail, password })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        localStorage.setItem('todo_access_token', data.access_token);
+        localStorage.setItem('todo_refresh_token', data.refresh_token);
+
+        // Verify token to get user details
+        const verifyResponse = await fetch(`${BACKEND_URL}/api/auth/verify`, {
+          headers: {
+            'Authorization': `Bearer ${data.access_token}`
+          }
+        });
+
+        if (verifyResponse.ok) {
+          const userData = await verifyResponse.json();
+          localStorage.setItem('todo_user', JSON.stringify(userData));
+          setUser(userData);
+          setIsLoggedIn(true);
+        }
+      } else {
+        alert('Login failed');
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      alert('Login failed');
+    }
+  };
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const username = formData.get('username');
+    const email = formData.get('email');
+    const password = formData.get('password');
+
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password })
+      });
+
+      if (response.ok) {
+        alert('Registration successful! Please login.');
+      } else {
+        alert('Registration failed');
+      }
+    } catch (error) {
+      console.error('Registration error:', error);
+      alert('Registration failed');
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('todo_access_token');
+    localStorage.removeItem('todo_refresh_token');
+    localStorage.removeItem('todo_user');
+    setIsLoggedIn(false);
+    setUser(null);
+    setTasks([]);
+  };
+
+  const handleCreateTask = async (e) => {
+    e.preventDefault();
+
+    if (!newTask.title.trim() || !newTask.description.trim()) {
+      alert('Please fill in all fields');
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('todo_access_token');
+      const tokenPayload = JSON.parse(atob(token.split('.')[1]));
+      const userId = tokenPayload.sub;
+
+      const response = await fetch(`${BACKEND_URL}/api/tasks`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(newTask)
+      });
+
+      if (response.ok) {
+        const createdTask = await response.json();
+        setTasks([...tasks, createdTask]);
+        setNewTask({ title: '', description: '' });
+      } else {
+        alert('Failed to create task');
+      }
+    } catch (error) {
+      console.error('Create task error:', error);
+      alert('Failed to create task');
+    }
+  };
+
+  const handleToggleTask = async (taskId, currentStatus) => {
+    try {
+      const token = localStorage.getItem('todo_access_token');
+      const tokenPayload = JSON.parse(atob(token.split('.')[1]));
+      const userId = tokenPayload.sub;
+      const newStatus = currentStatus === 'complete' ? 'incomplete' : 'complete';
+      const endpoint = newStatus === 'complete' ? 'complete' : 'incomplete';
+
+      const response = await fetch(`${BACKEND_URL}/api/tasks/${taskId}`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        const updatedTask = await response.json();
+        setTasks(tasks.map(task =>
+          task.id === taskId ? updatedTask : task
+        ));
+      }
+    } catch (error) {
+      console.error('Toggle task error:', error);
+    }
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    if (!confirm('Are you sure you want to delete this task?')) return;
+
+    try {
+      const token = localStorage.getItem('todo_access_token');
+      const tokenPayload = JSON.parse(atob(token.split('.')[1]));
+      const userId = tokenPayload.sub;
+
+      const response = await fetch(`${BACKEND_URL}/api/tasks/${taskId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        setTasks(tasks.filter(task => task.id !== taskId));
+      }
+    } catch (error) {
+      console.error('Delete task error:', error);
+    }
+  };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+      {!isLoggedIn ? (
+        <div className="min-h-screen flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+            <h1 className="text-3xl font-bold text-center text-gray-800 mb-2">TodoApp</h1>
+            <p className="text-gray-600 text-center mb-8">Phase II - JWT Authentication</p>
+
+            <div className="flex mb-6 bg-gray-100 rounded-lg p-1">
+              <button
+                className="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all bg-white shadow text-gray-800"
+                onClick={() => document.getElementById('login-tab')?.click()}
+              >
+                Login
+              </button>
+              <button
+                className="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all text-gray-600 hover:text-gray-800"
+                onClick={() => document.getElementById('register-tab')?.click()}
+              >
+                Register
+              </button>
+            </div>
+
+            <div id="login-tab">
+              <form onSubmit={handleLogin}>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Username or Email</label>
+                  <input
+                    type="text"
+                    name="usernameOrEmail"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                    placeholder="Enter your username or email"
+                  />
+                </div>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                  <input
+                    type="password"
+                    name="password"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                    placeholder="Enter your password"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 rounded-lg font-medium hover:shadow-lg transform hover:-translate-y-0.5 transition-all"
+                >
+                  Login
+                </button>
+              </form>
+            </div>
+
+            <div id="register-tab" className="hidden">
+              <form onSubmit={handleRegister}>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                  <input
+                    type="text"
+                    name="username"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                    placeholder="Choose a username (3-50 chars)"
+                  />
+                </div>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                  <input
+                    type="email"
+                    name="email"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                    placeholder="Enter your email"
+                  />
+                </div>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                  <input
+                    type="password"
+                    name="password"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                    placeholder="Create a password (min 6 chars)"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 rounded-lg font-medium hover:shadow-lg transform hover:-translate-y-0.5 transition-all"
+                >
+                  Create Account
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="min-h-screen">
+          {/* Header */}
+          <header className="bg-white border-b border-gray-200">
+            <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg flex items-center justify-center">
+                  <span className="text-white font-bold text-lg">T</span>
+                </div>
+                <h1 className="text-xl font-bold text-gray-800">TodoApp</h1>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-right">
+                  <p className="text-sm font-medium text-gray-800">{user?.username || 'User'}</p>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition-all"
+                >
+                  Logout
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Content */}
+          <main className="max-w-4xl mx-auto px-4 py-8">
+            {/* Add Task Section */}
+            <div className="bg-white rounded-2xl shadow-xl p-6 mb-8">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Add New Task</h2>
+              <form onSubmit={handleCreateTask} className="space-y-3">
+                <input
+                  type="text"
+                  value={newTask.title}
+                  onChange={(e) => setNewTask({...newTask, title: e.target.value})}
+                  placeholder="Task title (1-100 characters)"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                />
+                <textarea
+                  value={newTask.description}
+                  onChange={(e) => setNewTask({...newTask, description: e.target.value})}
+                  placeholder="Task description (1-280 characters)"
+                  rows={2}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all resize-none"
+                ></textarea>
+                <button
+                  type="submit"
+                  className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:shadow-lg transform hover:-translate-y-0.5 transition-all"
+                >
+                  Add Task
+                </button>
+              </form>
+            </div>
+
+            {/* Tasks List */}
+            <div className="bg-white rounded-2xl shadow-xl p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-lg font-semibold text-gray-800">My Tasks</h2>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <span>{tasks.length} task{tasks.length !== 1 ? 's' : ''}</span>
+                </div>
+              </div>
+
+              <div id="taskList" className="space-y-3">
+                {tasks.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="w-20 h-20 bg-gray-100 rounded-full mx-auto mb-4 flex items-center justify-center">
+                      <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                      </svg>
+                    </div>
+                    <p className="text-gray-500">No tasks yet. Create your first task!</p>
+                  </div>
+                ) : (
+                  tasks.map((task: any) => (
+                    <div
+                      key={task.id}
+                      className={`bg-white border border-gray-200 rounded-xl p-4 hover:shadow-md transition-all ${task.status === 'complete' ? 'opacity-75' : ''}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <button
+                          onClick={() => handleToggleTask(task.id, task.status)}
+                          className={`mt-1 w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all ${
+                            task.status === 'complete'
+                              ? 'bg-green-500 border-green-500'
+                              : 'border-gray-300 hover:border-purple-500'
+                          }`}
+                        >
+                          {task.status === 'complete' && (
+                            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                          )}
+                        </button>
+                        <div className="flex-1 min-w-0">
+                          <h3 className={`font-medium text-gray-800 ${task.status === 'complete' ? 'line-through text-gray-500' : ''}`}>
+                            {task.title}
+                          </h3>
+                          <p className={`text-sm text-gray-500 mt-1 ${task.status === 'complete' ? 'line-through' : ''}`}>
+                            {task.description}
+                          </p>
+                          <div className="flex items-center gap-2 mt-3">
+                            <span className={`text-xs px-2 py-1 rounded-full ${
+                              task.status === 'complete'
+                                ? 'bg-green-100 text-green-700'
+                                : 'bg-yellow-100 text-yellow-700'
+                            }`}>
+                              {task.status === 'complete' ? 'Complete' : 'Incomplete'}
+                            </span>
+                            <button
+                              onClick={() => handleDeleteTask(task.id)}
+                              className="text-xs text-red-500 hover:text-red-700 ml-auto transition-colors"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </main>
+        </div>
+      )}
+    </div>
+  );
+}
