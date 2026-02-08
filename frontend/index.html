@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TodoApp - Phase II</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .task-enter { animation: slideIn 0.2s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        .shadow-xl { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); }
+        .focus-ring { box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1); }
+        .btn-primary { background: linear-gradient(90deg, #8b5cf6 0%, #7c3aed 100%); }
+        .btn-primary:hover { box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3); }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen">
+    <div id="app" class="min-h-screen">
+        <!-- Login/Register Screen -->
+        <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+            <div class="glass rounded-2xl shadow-2xl w-full max-w-md p-8 fade-in">
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-bold text-gray-800 mb-2">TodoApp</h1>
+                    <p class="text-gray-600">Phase II - JWT Authentication</p>
+                </div>
+
+                <!-- Tabs -->
+                <div class="flex mb-6 bg-gray-100 rounded-lg p-1">
+                    <button id="loginTab" onclick="showAuthTab('login')" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all bg-white shadow text-gray-800">Login</button>
+                    <button id="registerTab" onclick="showAuthTab('register')" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all text-gray-600 hover:text-gray-800">Register</button>
+                </div>
+
+                <!-- Login Form -->
+                <div id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Username or Email</label>
+                        <input type="text" id="loginUsername" placeholder="Enter your username or email"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="loginPassword" placeholder="Enter your password"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                    <button onclick="login()" class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 rounded-lg font-medium hover:shadow-lg transform hover:-translate-y-0.5 transition-all">
+                        Login
+                    </button>
+                    <div id="loginError" class="hidden text-red-500 text-sm text-center bg-red-50 p-3 rounded-lg"></div>
+                    <div id="loginSuccess" class="hidden text-green-500 text-sm text-center bg-green-50 p-3 rounded-lg"></div>
+                </div>
+
+                <!-- Register Form -->
+                <div id="registerForm" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                        <input type="text" id="regUsername" placeholder="Choose a username (3-50 chars)"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="regEmail" placeholder="Enter your email"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="regPassword" placeholder="Create a password (min 6 chars)"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                    <button onclick="register()" class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 rounded-lg font-medium hover:shadow-lg transform hover:-translate-y-0.5 transition-all">
+                        Create Account
+                    </button>
+                    <div id="regError" class="hidden text-red-500 text-sm text-center bg-red-50 p-3 rounded-lg"></div>
+                    <div id="regSuccess" class="hidden text-green-500 text-sm text-center bg-green-50 p-3 rounded-lg"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Todo Dashboard Screen -->
+        <div id="dashboardScreen" class="min-h-screen hidden">
+            <!-- Header -->
+            <header class="glass border-b border-gray-200">
+                <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg flex items-center justify-center">
+                            <span class="text-white font-bold text-lg">T</span>
+                        </div>
+                        <h1 class="text-xl font-bold text-gray-800">TodoApp</h1>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="text-right">
+                            <p class="text-sm font-medium text-gray-800" id="displayUsername">User</p>
+                            <p class="text-xs text-gray-500" id="tokenExpiry">Token expires in -- min</p>
+                        </div>
+                        <button onclick="logout()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition-all">
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="max-w-4xl mx-auto px-4 py-8">
+                <!-- Add Task Section -->
+                <div class="glass rounded-2xl shadow-xl p-6 mb-8 fade-in">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">Add New Task</h2>
+                    <div class="space-y-3">
+                        <input type="text" id="taskTitle" placeholder="Task title (1-100 characters)"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all">
+                        <textarea id="taskDescription" placeholder="Task description (1-280 characters)" rows="2"
+                                  class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all resize-none"></textarea>
+                        <button onclick="createTask()" class="bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:shadow-lg transform hover:-translate-y-0.5 transition-all">
+                            Add Task
+                        </button>
+                    </div>
+                    <div id="createTaskError" class="hidden text-red-500 text-sm mt-3"></div>
+                </div>
+
+                <!-- Tasks List -->
+                <div class="glass rounded-2xl shadow-xl p-6 fade-in">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-lg font-semibold text-gray-800">My Tasks</h2>
+                        <div class="flex items-center gap-2 text-sm text-gray-600">
+                            <span id="taskCount">0 tasks</span>
+                        </div>
+                    </div>
+
+                    <div id="taskList" class="space-y-3">
+                        <!-- Tasks will be rendered here -->
+                    </div>
+
+                    <div id="emptyState" class="text-center py-12">
+                        <div class="w-20 h-20 bg-gray-100 rounded-full mx-auto mb-4 flex items-center justify-center">
+                            <svg class="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                            </svg>
+                        </div>
+                        <p class="text-gray-500">No tasks yet. Create your first task!</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+            <div class="glass rounded-xl p-6 flex items-center gap-3">
+                <div class="w-6 h-6 border-3 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+                <span class="text-gray-800 font-medium">Loading...</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000';
+        let currentUser = null;
+        let accessToken = null;
+        let refreshToken = null;
+
+        // Get current user ID from JWT token (single source of truth)
+        function getCurrentUserId() {
+            const token = localStorage.getItem('todo_access_token');
+            if (!token) return null;
+
+            const payload = decodeJWT(token);
+            if (!payload || !payload.sub) return null;
+
+            return parseInt(payload.sub, 10);
+        }
+
+        // Initialize
+        window.onload = function() {
+            console.log('Page loaded, checking session...');
+            loadSession();
+            updateTokenExpiry();
+            setInterval(updateTokenExpiry, 60000);
+        };
+
+        // Session Management
+        function loadSession() {
+            console.log('Loading session from localStorage...');
+            try {
+                const storedUser = localStorage.getItem('todo_user');
+                const storedAccess = localStorage.getItem('todo_access_token');
+                const storedRefresh = localStorage.getItem('todo_refresh_token');
+
+                console.log('Stored values:', {
+                    user: storedUser,
+                    access: storedAccess ? 'exists' : 'missing',
+                    refresh: storedRefresh ? 'exists' : 'missing'
+                });
+
+                if (storedUser && storedAccess) {
+                    currentUser = JSON.parse(storedUser);
+                    accessToken = storedAccess;
+                    refreshToken = storedRefresh;
+
+                    // ALWAYS derive userId from token (single source of truth)
+                    const userId = getCurrentUserId();
+                    console.log('Session found, userId from token:', userId, 'stored userId:', currentUser.id);
+                    if (userId) {
+                        currentUser.id = userId; // Update to match token
+                    }
+
+                    console.log('Session found, showing dashboard for:', currentUser.username);
+                    showDashboard();
+                } else {
+                    console.log('No session found, showing auth screen');
+                    showAuthScreen();
+                }
+            } catch (e) {
+                console.error('Error loading session:', e);
+                clearSession();
+                showAuthScreen();
+            }
+        }
+
+        function saveSession(user, access, refresh) {
+            console.log('Saving session to localStorage:', { user, accessLength: access?.length, refreshLength: refresh?.length });
+            try {
+                currentUser = user;
+                accessToken = access;
+                refreshToken = refresh;
+                localStorage.setItem('todo_user', JSON.stringify(user));
+                localStorage.setItem('todo_access_token', access);
+                if (refresh) {
+                    localStorage.setItem('todo_refresh_token', refresh);
+                }
+                console.log('Session saved successfully');
+                // Verify it was saved
+                const savedUser = localStorage.getItem('todo_user');
+                const savedAccess = localStorage.getItem('todo_access_token');
+                console.log('Verification - Saved values:', { user: savedUser, access: savedAccess ? 'exists' : 'missing' });
+            } catch (e) {
+                console.error('Error saving session:', e);
+            }
+        }
+
+        function clearSession() {
+            currentUser = null;
+            accessToken = null;
+            refreshToken = null;
+            localStorage.removeItem('todo_user');
+            localStorage.removeItem('todo_access_token');
+            localStorage.removeItem('todo_refresh_token');
+        }
+
+        // UI State Management
+        function showAuthScreen() {
+            document.getElementById('authScreen').classList.remove('hidden');
+            document.getElementById('dashboardScreen').classList.add('hidden');
+        }
+
+        function showDashboard() {
+            console.log('Showing dashboard for user:', currentUser);
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('dashboardScreen').classList.remove('hidden');
+            if (currentUser) {
+                document.getElementById('displayUsername').textContent = currentUser.username;
+            }
+            updateTokenExpiry();
+            // Load tasks asynchronously, don't block UI
+            loadTasks();
+        }
+
+        function showAuthTab(tab) {
+            const loginTab = document.getElementById('loginTab');
+            const registerTab = document.getElementById('registerTab');
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+
+            if (tab === 'login') {
+                loginTab.classList.add('bg-white', 'shadow', 'text-gray-800');
+                loginTab.classList.remove('text-gray-600');
+                registerTab.classList.remove('bg-white', 'shadow', 'text-gray-800');
+                registerTab.classList.add('text-gray-600');
+                loginForm.classList.remove('hidden');
+                registerForm.classList.add('hidden');
+            } else {
+                registerTab.classList.add('bg-white', 'shadow', 'text-gray-800');
+                registerTab.classList.remove('text-gray-600');
+                loginTab.classList.remove('bg-white', 'shadow', 'text-gray-800');
+                loginTab.classList.add('text-gray-600');
+                registerForm.classList.remove('hidden');
+                loginForm.classList.add('hidden');
+            }
+            hideMessages();
+        }
+
+        function hideMessages() {
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('loginSuccess').classList.add('hidden');
+            document.getElementById('regError').classList.add('hidden');
+            document.getElementById('regSuccess').classList.add('hidden');
+        }
+
+        function getHeaders() {
+            const headers = { 'Content-Type': 'application/json' };
+            // ALWAYS read token from localStorage - single source of truth
+            const token = localStorage.getItem('todo_access_token');
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+                console.log('Headers include Authorization for user:', currentUser?.id);
+            } else {
+                console.warn('No access token available from localStorage');
+            }
+            return headers;
+        }
+
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+
+        function updateTokenExpiry() {
+            // Always read from localStorage - single source of truth
+            const token = localStorage.getItem('todo_access_token');
+            if (!token) return;
+
+            const payload = decodeJWT(token);
+            if (payload && payload.exp) {
+                const exp = new Date(payload.exp * 1000);
+                const remaining = Math.max(0, Math.floor((exp - Date.now()) / 1000 / 60));
+                const el = document.getElementById('tokenExpiry');
+                if (el) {
+                    el.textContent = `Token expires in ${remaining} min`;
+                    el.className = remaining < 5 ? 'text-xs text-red-500 font-medium' : 'text-xs text-gray-500';
+                }
+            }
+        }
+
+        // Decode JWT token payload
+        function decodeJWT(token) {
+            try {
+                const base64Url = token.split('.')[1];
+                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+                    return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                }).join(''));
+                return JSON.parse(jsonPayload);
+            } catch (e) {
+                console.error('Failed to decode JWT:', e);
+                return null;
+            }
+        }
+
+        // Authentication
+        async function login() {
+            const username_or_email = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            if (!username_or_email || !password) {
+                showError('loginError', 'Please fill in all fields');
+                return;
+            }
+
+            showLoading();
+            hideMessages();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username_or_email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Properly decode JWT to get user ID
+                    const payload = decodeJWT(data.access_token);
+                    const userId = payload ? parseInt(payload.sub, 10) : 0;
+
+                    const user = { id: userId, username: username_or_email };
+                    saveSession(user, data.access_token, data.refresh_token);
+                    showDashboard();
+                } else {
+                    showError('loginError', data.detail || 'Login failed');
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showError('loginError', 'Network error. Please check if the server is running.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function register() {
+            const username = document.getElementById('regUsername').value.trim();
+            const email = document.getElementById('regEmail').value.trim();
+            const password = document.getElementById('regPassword').value;
+
+            if (!username || !email || !password) {
+                showError('regError', 'Please fill in all fields');
+                return;
+            }
+
+            showLoading();
+            hideMessages();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showSuccess('regSuccess', `Account created! Username: ${data.username}. Please login.`);
+                    showAuthTab('login');
+                    document.getElementById('regUsername').value = '';
+                    document.getElementById('regEmail').value = '';
+                    document.getElementById('regPassword').value = '';
+                } else {
+                    showError('regError', data.detail || 'Registration failed');
+                }
+            } catch (error) {
+                showError('regError', 'Network error. Please check if the server is running.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function logout() {
+            console.log('Logging out...');
+            clearSession();
+            showAuthScreen();
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+            hideMessages();
+        }
+
+        function showError(elementId, message) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.classList.remove('hidden');
+        }
+
+        function showSuccess(elementId, message) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.classList.remove('hidden');
+        }
+
+        // Task Management
+        async function createTask() {
+            const title = document.getElementById('taskTitle').value.trim();
+            const description = document.getElementById('taskDescription').value.trim();
+
+            if (!title || !description) {
+                document.getElementById('createTaskError').textContent = 'Please fill in all fields';
+                document.getElementById('createTaskError').classList.remove('hidden');
+                return;
+            }
+
+            // ALWAYS derive userId from token
+            const userId = getCurrentUserId();
+            if (!userId) {
+                document.getElementById('createTaskError').textContent = 'Not authenticated';
+                document.getElementById('createTaskError').classList.remove('hidden');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/tasks`, {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ title, description })
+                });
+
+                if (response.ok) {
+                    document.getElementById('taskTitle').value = '';
+                    document.getElementById('taskDescription').value = '';
+                    document.getElementById('createTaskError').classList.add('hidden');
+                    loadTasks();
+                } else {
+                    const data = await response.json();
+                    document.getElementById('createTaskError').textContent = data.detail || 'Failed to create task';
+                    document.getElementById('createTaskError').classList.remove('hidden');
+                }
+            } catch (error) {
+                document.getElementById('createTaskError').textContent = 'Network error';
+                document.getElementById('createTaskError').classList.remove('hidden');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function loadTasks() {
+            // ALWAYS derive userId from token
+            const userId = getCurrentUserId();
+            if (!userId) {
+                console.warn('No userId from token, skipping task load');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/tasks`, {
+                    headers: getHeaders()
+                });
+
+                if (response.ok) {
+                    const tasks = await response.json();
+                    renderTasks(tasks);
+                } else if (response.status === 401) {
+                    // Only logout if token is actually expired (not just missing header)
+                    const tokenPayload = decodeJWT(token);
+                    if (!tokenPayload || Date.now() >= tokenPayload.exp * 1000) {
+                        console.log('Session expired, logging out...');
+                        logout();
+                    } else {
+                        // Token exists but got 401 - likely network or server issue, don't logout
+                        console.error('Got 401 but token appears valid - possible server issue');
+                        renderTasks([]);
+                    }
+                } else {
+                    const data = await response.json();
+                    console.error('Failed to load tasks:', data.detail);
+                    // Don't logout on other errors, just show empty state
+                    renderTasks([]);
+                }
+            } catch (error) {
+                console.error('Network error loading tasks:', error);
+                // Don't logout on network errors, session might still be valid
+                // Show empty state
+                renderTasks([]);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function renderTasks(tasks) {
+            const taskList = document.getElementById('taskList');
+            const emptyState = document.getElementById('emptyState');
+            const taskCount = document.getElementById('taskCount');
+
+            taskCount.textContent = `${tasks.length} task${tasks.length !== 1 ? 's' : ''}`;
+
+            if (tasks.length === 0) {
+                taskList.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            taskList.innerHTML = tasks.map(task => `
+                <div class="task-enter bg-white border border-gray-200 rounded-xl p-4 hover:shadow-md transition-all ${task.status === 'complete' ? 'opacity-75' : ''}">
+                    <div class="flex items-start gap-3">
+                        <button onclick="toggleTaskStatus(${task.id}, '${task.status}')"
+                                class="mt-1 w-6 h-6 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all ${task.status === 'complete' ? 'bg-green-500 border-green-500' : 'border-gray-300 hover:border-purple-500'}">
+                            ${task.status === 'complete' ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : ''}
+                        </button>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-medium text-gray-800 ${task.status === 'complete' ? 'line-through text-gray-500' : ''}">${escapeHtml(task.title)}</h3>
+                            <p class="text-sm text-gray-500 mt-1 ${task.status === 'complete' ? 'line-through' : ''}">${escapeHtml(task.description)}</p>
+                            <div class="flex items-center gap-2 mt-3">
+                                <span class="text-xs px-2 py-1 rounded-full ${task.status === 'complete' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}">
+                                    ${task.status === 'complete' ? 'Complete' : 'Incomplete'}
+                                </span>
+                                <button onclick="deleteTask(${task.id})" class="text-xs text-red-500 hover:text-red-700 ml-auto transition-colors">
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function toggleTaskStatus(taskId, currentStatus) {
+            const newStatus = currentStatus === 'complete' ? 'incomplete' : 'complete';
+            const userId = getCurrentUserId();
+
+            if (!userId) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/tasks/${taskId}`, {
+                    method: 'PATCH',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                if (response.ok) {
+                    loadTasks();
+                } else if (response.status === 401) {
+                    logout();
+                }
+            } catch (error) {
+                console.error('Failed to update task:', error);
+            }
+        }
+
+        async function deleteTask(taskId) {
+            if (!confirm('Delete this task?')) return;
+
+            const userId = getCurrentUserId();
+            if (!userId) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/tasks/${taskId}`, {
+                    method: 'DELETE',
+                    headers: getHeaders()
+                });
+
+                if (response.ok) {
+                    loadTasks();
+                } else if (response.status === 401) {
+                    logout();
+                }
+            } catch (error) {
+                console.error('Failed to delete task:', error);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Handle Enter key in forms
+        document.getElementById('loginPassword')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') login();
+        });
+
+        document.getElementById('regPassword')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') register();
+        });
+    </script>
+</body>
+</html>
