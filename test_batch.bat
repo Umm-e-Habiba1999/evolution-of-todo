@@ -1,0 +1,3 @@
+@echo off
+echo Testing Python in venv...
+E:\hackahton2\evolution-of-todo\.venv\Scripts\python.exe -c "import sys; print('Python executable:', sys.executable); print('Testing imports...'); import fastapi; print('FastAPI imported successfully'); import sqlmodel; print('SQLModel imported successfully'); from src.phase2.main import app; print('Main app imported successfully')"
